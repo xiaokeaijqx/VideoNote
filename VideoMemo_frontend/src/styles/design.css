@@ -401,20 +401,6 @@ body[data-theme='mono'] {
   color: var(--vm-text);
   font-size: 15px;
 }
-.vm-usage-bar {
-  height: 5px;
-  background: var(--vm-surface-3);
-  border-radius: 999px;
-  margin-top: 9px;
-  overflow: hidden;
-}
-.vm-usage-bar > i {
-  display: block;
-  height: 100%;
-  background: var(--vm-primary);
-  border-radius: 999px;
-}
-
 .vm-main {
   display: flex;
   flex-direction: column;

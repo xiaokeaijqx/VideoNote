@@ -29,6 +29,7 @@ import {
 import { BrandMark } from '@/components/design/BrandMark'
 import { trVm, useVmLang, VM_STRINGS } from '@/i18n/redesign'
 import { useThemeStore, VM_THEMES, VmTheme } from '@/store/themeStore'
+import { countMonthlyNotes, localMonth } from '@/utils/monthlyNotes'
 import { useTaskStore } from '@/store/taskStore'
 
 type NavItem = {
@@ -177,6 +178,13 @@ const MainLayout: FC = () => {
   const setLang = useThemeStore(s => s.setLang)
   const showEn = useThemeStore(s => s.showNavEn)
   const setCurrentTask = useTaskStore(s => s.setCurrentTask)
+  const [month, setMonth] = useState(() => localMonth(new Date()))
+  const monthlyNotes = useTaskStore(s => countMonthlyNotes(s.tasks, month))
+  useEffect(() => {
+    // 页面跨月保持打开时，即使没有新任务也需要刷新计数。
+    const timer = window.setInterval(() => setMonth(localMonth(new Date())), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [hotCollapsed, setHotCollapsed] = useState(false)
   const navigate = useNavigate()
@@ -316,15 +324,12 @@ const MainLayout: FC = () => {
           <div className="vm-usage-card">
             <div className="vm-usage-row">
               <span>{trVm('usage', lang)}</span>
-              <span className="vm-usage-num">128</span>
+              <span className="vm-usage-num">{monthlyNotes}</span>
             </div>
             <div className="vm-usage-row" style={{ marginTop: 2 }}>
               <span className="vm-faint" style={{ fontSize: 11 }}>
                 {trVm('notesUnit', lang)}
               </span>
-            </div>
-            <div className="vm-usage-bar">
-              <i style={{ width: '64%' }} />
             </div>
           </div>
         </div>
