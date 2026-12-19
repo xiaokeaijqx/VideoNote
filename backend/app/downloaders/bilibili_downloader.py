@@ -177,6 +177,7 @@ class BilibiliDownloader(Downloader, ABC):
         video_id = extract_video_id(video_url, "bilibili")
 
         ydl_opts = {
+            'noplaylist': True,
             'writesubtitles': True,
             'writeautomaticsub': True,
             'subtitleslangs': langs,

@@ -2,7 +2,7 @@
 直接调用 B 站 player API 拿字幕，绕过 yt-dlp。
 
 流程：
-1. 从 URL 提 BV id（已有 utils.url_parser.extract_video_id）
+1. 从 URL 提取 BV 号和分 P 序号
 2. GET /x/web-interface/view?bvid=BVxxx → 拿 cid
 3. GET /x/player/wbi/v2?bvid=...&cid=... → 返回 data.subtitle.subtitles[]
    每条带 subtitle_url（B 站后端已经签好 auth_key 的完整地址）
@@ -20,7 +20,7 @@ import requests
 from app.models.transcriber_model import TranscriptResult, TranscriptSegment
 from app.services.cookie_manager import CookieConfigManager
 from app.utils.logger import get_logger
-from app.utils.url_parser import extract_video_id
+from app.utils.url_parser import parse_bilibili_video
 
 logger = get_logger(__name__)
 
@@ -45,7 +45,7 @@ class BilibiliSubtitleFetcher:
             h["Cookie"] = self._cookie
         return h
 
-    def _get_cid(self, bvid: str) -> Optional[int]:
+    def _get_cid(self, bvid: str, page: Optional[int] = None) -> Optional[int]:
         url = "https://api.bilibili.com/x/web-interface/view"
         try:
             resp = requests.get(url, params={"bvid": bvid}, headers=self._headers(), timeout=10)
@@ -56,7 +56,16 @@ class BilibiliSubtitleFetcher:
         if data.get("code") != 0:
             logger.warning(f"view API 返回错误: code={data.get('code')}, msg={data.get('message')}")
             return None
-        cid = data.get("data", {}).get("cid")
+        video = data.get("data") or {}
+        pages = video.get("pages") or []
+        if page and pages:
+            cid = next((item.get("cid") for index, item in enumerate(pages, 1)
+                        if item.get("page", index) == page), None)
+        elif page and page > 1:
+            # 找不到指定分 P 时不能把首页字幕写入另一 P 的缓存。
+            return None
+        else:
+            cid = video.get("cid")
         return int(cid) if cid else None
 
     def _list_subtitles(self, bvid: str, cid: int) -> List[dict]:
@@ -109,12 +118,12 @@ class BilibiliSubtitleFetcher:
             return None
 
     def fetch_subtitles(self, video_url: str) -> Optional[TranscriptResult]:
-        bvid = extract_video_id(video_url, "bilibili")
+        bvid, page = parse_bilibili_video(video_url)
         if not bvid:
             logger.info("无法从 URL 提取 BV id")
             return None
 
-        cid = self._get_cid(bvid)
+        cid = self._get_cid(bvid, page)
         if not cid:
             logger.info(f"{bvid} 没有取到 cid")
             return None

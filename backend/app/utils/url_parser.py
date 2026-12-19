@@ -1,5 +1,7 @@
 import re
 from typing import Optional
+from urllib.parse import parse_qs, urlsplit
+
 import requests
 
 
@@ -34,15 +36,8 @@ def extract_video_id(url: str, platform: str) -> Optional[str]:
     :return: 提取到的视频 ID 或 None
     """
     if platform == "bilibili":
-        # 如果是短链接，则解析真实链接
-        if "b23.tv" in url:
-            resolved_url = resolve_bilibili_short_url(url)
-            if resolved_url:
-                url = resolved_url
-
-        # 匹配 BV号（如 BV1vc411b7Wa）
-        match = re.search(r"BV([0-9A-Za-z]+)", url)
-        return f"BV{match.group(1)}" if match else None
+        bvid, page = parse_bilibili_video(url)
+        return f"{bvid}_p{page}" if bvid and page else bvid
 
     elif platform == "youtube":
         # 匹配 v=xxxxx 或 youtu.be/xxxxx，ID 长度通常为 11
@@ -60,6 +55,19 @@ def extract_video_id(url: str, platform: str) -> Optional[str]:
         return match.group(1) if match else None
 
     return None
+
+
+def parse_bilibili_video(url: str) -> tuple[Optional[str], Optional[int]]:
+    """字幕 API 使用纯 BV 号，文件缓存按 yt-dlp 的 BVxxx_pN 区分分 P。"""
+    if "b23.tv" in url:
+        url = resolve_bilibili_short_url(url) or url
+    parts = urlsplit(url)
+    match = re.search(r"BV[0-9A-Za-z]+", parts.path)
+    if not match:
+        return None, None
+    raw = parse_qs(parts.query).get("p", [""])[-1]
+    page = int(raw) if re.fullmatch(r"[0-9]{1,9}", raw) else 0
+    return match.group(), page or None
 
 
 def resolve_bilibili_short_url(short_url: str) -> Optional[str]:
