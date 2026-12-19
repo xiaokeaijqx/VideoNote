@@ -31,6 +31,7 @@ import {
   getNoteText,
   getNoteTitle,
 } from '@/utils/collection'
+import { buildFlashcardContent } from '@/utils/flashcardContent'
 import CollectionDialog from './CollectionDialog'
 import NotePickerDialog from './NotePickerDialog'
 import FlashcardModal from './FlashcardModal'
@@ -81,6 +82,11 @@ const CollectionDetail: FC = () => {
     return ids.map(nid => tasks.find(t => t.id === nid)).filter(Boolean) as typeof tasks
   }, [collection, tasks])
 
+  const combinedContent = useMemo(
+    () => flashOpen ? buildFlashcardContent(notes.map(t => `# ${getNoteTitle(t)}\n\n${getNoteText(t)}`)) : '',
+    [flashOpen, notes],
+  )
+
   if (!collection) {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-3 bg-white text-gray-500">
@@ -91,10 +97,6 @@ const CollectionDetail: FC = () => {
       </div>
     )
   }
-
-  const combinedContent = notes
-    .map(t => `# ${getNoteTitle(t)}\n\n${getNoteText(t)}`)
-    .join('\n\n---\n\n')
 
   const firstNote = notes[0]
   const providerId = firstNote?.formData?.provider_id
