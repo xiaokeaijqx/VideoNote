@@ -7,6 +7,7 @@ from typing import Any, Dict, Optional
 
 from app.db.engine import SessionLocal
 from app.db.models.note import Note
+from app.enmus.task_status_enums import TaskStatus
 
 
 def _upsert(task_id: str, **fields) -> None:
@@ -23,6 +24,11 @@ def _upsert(task_id: str, **fields) -> None:
 def save_note(task_id: str, content: Dict[str, Any]) -> None:
     """写笔记正文（不动 status）。"""
     _upsert(task_id, content=content)
+
+
+def save_completed_note(task_id: str, content: Dict[str, Any]) -> None:
+    """一次提交正文和完成状态，避免重试时提前读到上次的正文。"""
+    _upsert(task_id, content=content, status={"status": TaskStatus.SUCCESS.value, "paused": False})
 
 
 def load_note(task_id: str) -> Optional[Dict[str, Any]]:
