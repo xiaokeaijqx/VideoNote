@@ -551,7 +551,7 @@ class NoteGenerator:
     ) -> AudioDownloadResult | None:
         """
         1. 检查音频缓存；若不存在，则根据需要下载音频或视频（若需截图/可视化）。
-        2. 如果需要视频，则先下载视频并生成缩略图集，再下载音频。
+        2. 截图和视频理解都需要视频，只有视频理解需要缩略图集。
         3. 返回 AudioDownloadResult
 
         :param downloader: Downloader 实例
@@ -569,6 +569,12 @@ class NoteGenerator:
         """
         task_id = audio_cache_file.stem.split("_")[0]
         self._update_status(task_id, status_phase)
+
+        # 截图只在后处理阶段按时间点取帧。表单可能仍然传入默认网格尺寸。
+        if not video_understanding:
+            grid_size = []
+        elif screenshot and not grid_size:
+            grid_size = [2, 2]
 
         # 已有缓存，尝试加载
         if audio_cache_file.exists():
@@ -651,8 +657,6 @@ class NoteGenerator:
 
         # 判断是否需要下载视频
         need_video = screenshot or video_understanding
-        if screenshot and not grid_size:
-            grid_size = [2, 2]
 
         frame_interval = video_interval if video_interval and video_interval > 0 else 6
         if need_video:
