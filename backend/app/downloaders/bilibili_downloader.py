@@ -116,7 +116,8 @@ class BilibiliDownloader(Downloader, ABC):
         output_path = os.path.join(output_dir, "%(id)s.%(ext)s")
 
         ydl_opts = {
-            'format': 'bv*[ext=mp4]/bestvideo+bestaudio/best',
+            # 优先合并独立音视频流，其次选带音轨的 MP4，避免直接命中纯视频流。
+            'format': 'bv[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv+ba/b',
             'outtmpl': output_path,
             'http_headers': {'Referer': 'https://www.bilibili.com'},
             'noplaylist': True,
