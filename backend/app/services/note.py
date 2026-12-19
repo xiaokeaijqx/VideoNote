@@ -362,24 +362,6 @@ class NoteGenerator:
             self._update_status(task_id, TaskStatus.SUCCESS)
             logger.info(f"笔记生成成功 (task_id={task_id})，消耗 token：{total_tokens}")
 
-            # 7. 异步建立向量索引：跨笔记问答需要 chunks，生成成功就顺手把它索引一份，
-            # 用户不用再去 Knowledge 页面手动点「重建索引」。
-            # 失败不影响生成主流程，仅记录日志；用线程后台跑，避免阻塞响应返回。
-            try:
-                import threading
-                from app.services.vector_store import VectorStoreManager
-
-                def _auto_index(tid: str):
-                    try:
-                        VectorStoreManager().index_task(tid)
-                        logger.info(f"自动建立索引完成 (task_id={tid})")
-                    except Exception as ie:
-                        logger.warning(f"自动建立索引失败 (task_id={tid})：{ie}")
-
-                threading.Thread(target=_auto_index, args=(task_id,), daemon=True).start()
-            except Exception as ie:
-                logger.warning(f"调度自动索引失败 (task_id={task_id})：{ie}")
-
             return NoteResult(
                 markdown=markdown,
                 transcript=transcript,
