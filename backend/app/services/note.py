@@ -640,11 +640,13 @@ class NoteGenerator:
                     need_video=False,
                     skip_download=True,
                 )
-                audio_cache_file.write_text(
-                    json.dumps(asdict(audio), ensure_ascii=False, indent=2),
-                    encoding="utf-8",
-                )
-                logger.info(f"元信息提取完成 ({audio_cache_file})")
+                # 元信息没有对应的音频文件，后续重试可能需要真正下载音频。
+                if audio.file_path:
+                    audio_cache_file.write_text(
+                        json.dumps(asdict(audio), ensure_ascii=False, indent=2),
+                        encoding="utf-8",
+                    )
+                logger.info("元信息提取完成")
                 return audio
             except Exception as exc:
                 logger.warning(f"元信息提取失败，将尝试完整下载: {exc}")
