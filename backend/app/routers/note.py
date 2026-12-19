@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, BackgroundTasks, UploadFile, File
 from pydantic import BaseModel, validator, field_validator
 from dataclasses import asdict
 
-from app.db.note_dao import save_note, load_note, get_status
+from app.db.note_dao import save_note, save_completed_note, load_note, get_status, set_status
 from app.db.video_task_dao import get_task_by_video
 from app.services import external_download
 from app.enmus.exception import NoteErrorEnum
@@ -77,7 +77,7 @@ UPLOAD_DIR = "uploads"
 
 def save_note_to_file(task_id: str, note):
     # 笔记正文持久化到数据库 notes 表（原先写 note_results/{task_id}.json）。
-    save_note(task_id, asdict(note))
+    save_completed_note(task_id, asdict(note))
 
 
 def _persist_prefetched_transcript(task_id: str, transcript: dict) -> None:
@@ -144,10 +144,17 @@ def run_note_task(task_id: str, video_url: str, platform: str, quality: Download
     logger.info(f"任务进入执行队列 (task_id={task_id})")
     note = task_serial_executor.run(_execute_note_task)
     logger.info(f"Note generated: {task_id}")
-    if not note or not note.markdown:
-        logger.warning(f"任务 {task_id} 执行失败，跳过保存")
+    if note is None:
+        # generate 已记录具体的失败原因。
         return
-    save_note_to_file(task_id, note)
+    try:
+        if not note.markdown or not note.markdown.strip():
+            raise ValueError("笔记正文为空")
+        save_note_to_file(task_id, note)
+    except Exception:
+        logger.exception("保存笔记失败 (task_id=%s)", task_id)
+        set_status(task_id, {"status": TaskStatus.FAILED.value, "paused": False, "message": "保存笔记失败"})
+        return
 
     # 自动建立向量索引（用于 AI 问答），失败不影响笔记生成
     try:

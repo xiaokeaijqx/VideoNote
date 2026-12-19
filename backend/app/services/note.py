@@ -337,6 +337,9 @@ class NoteGenerator:
                 video_img_urls=self.video_img_urls,
             )
 
+            if not markdown or not markdown.strip():
+                raise ValueError("笔记正文为空")
+
             # 4. 截图 & 链接替换
             if _format:
                 markdown = self._post_process_markdown(
@@ -355,11 +358,10 @@ class NoteGenerator:
             self._update_status(task_id, TaskStatus.SAVING)
             self._save_metadata(video_id=audio_meta.video_id, platform=platform, task_id=task_id)
 
-            # 6. 完成
+            # 保持 SAVING，等待调用方提交正文和完成状态。
             from app.services import task_control
             task_control.clear(task_id)
             total_tokens = int(getattr(gpt, "total_tokens", 0) or 0)
-            self._update_status(task_id, TaskStatus.SUCCESS)
             logger.info(f"笔记生成成功 (task_id={task_id})，消耗 token：{total_tokens}")
 
             # 7. 异步建立向量索引：跨笔记问答需要 chunks，生成成功就顺手把它索引一份，
